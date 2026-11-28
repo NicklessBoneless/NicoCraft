@@ -19,12 +19,13 @@ namespace fcg{
     private:
         //// Stato temporale ////
         float elapsedTime = 20.0f; //Metà giornata è sempre PI/daylightSpeed*2
-        int timeSector = 1;
-        float dayNightT = 0.5f;
+        float timeOfDay = 0.0f;
+    
         static constexpr float daylightSpeed = 0.005f; //Un ciclo completo dura circa 6.28/daylightSpeed secondi (20 min)
         static constexpr float minDaylight = 0.30f;   //Luminosita' minima dei blocchi (notte fonda)
         static constexpr float maxDaylight = 1.1f;   //Luminosita' massima dei blocchi (pieno giorno)
 
+        static constexpr float PI_2 = M_PI*2;
         const glm::vec3 daySky = {0.53f, 0.81f, 0.92f};
         const glm::vec3 nightSky = {0.01f, 0.015f, 0.04f};
        
@@ -67,99 +68,28 @@ namespace fcg{
         void Update(float deltaTime){
             elapsedTime += deltaTime;
             float angle = elapsedTime * daylightSpeed;
-            float t = (glm::sin(angle) + 1.0f) * 0.5f;
-            UpdateTimeSector(t);
+
+            constexpr float twoPi = 6.28318530718f;
+            float wrappedAngle = std::fmod(angle, twoPi);
+            if(wrappedAngle < 0.0f) wrappedAngle += twoPi;
+
+            float rawHour = (wrappedAngle / twoPi) * 24.0f;
+            //il +6.0f serve a traslare la funzione di 6 ore
+            timeOfDay = std::fmod(rawHour + 6.0f, 24.0f);
         }
 
-        float GetDayNightT() const{
-            return dayNightT;
-        }
-
-        //Fattore di luce globale da applicare ai blocchi del mondo (range [minDaylight, maxDaylight])
+        // Fattore di luce globale da applicare ai blocchi del mondo [minDaylight, maxDaylight]
         float GetDaylightFactor() const{
-            float t = GetDayNightT();
-            float daylight = minDaylight;
-
-            switch(timeSector){
-                case 1:{ //ALBA (t = 0.4 a 0.75): salita rapida della luce
-                    float tNorm = (t - 0.45f) / (0.75f - 0.45f);
-                    tNorm = glm::clamp(tNorm, 0.0f, 1.0f);
-                    float fastT = std::sqrt(tNorm); //Radice per salita ripida iniziale
-                    daylight = glm::mix(minDaylight, maxDaylight, fastT);
-                    break;
-                }
-                case 2:{ //GIORNO PIENO: luce costante al massimo
-                    daylight = maxDaylight;
-                    break;
-                }
-                case 3:{ //TRAMONTO (t = 0.6 a 0.25): discesa della luce
-                    float tNorm = (0.55f - t) / (0.55f - 0.25f);
-                    tNorm = glm::clamp(tNorm, 0.0f, 1.0f);
-                    float fastT = std::pow(tNorm, 2.0f); //Stessa curva usata per il colore nel tramonto
-                    daylight = glm::mix(maxDaylight, minDaylight, fastT);
-                    break;
-                }
-                case 4:
-                case 5:
-                { //PRIMA NOTTE: gia' al minimo, resta costante
-                    daylight = minDaylight;
-                    break;
-                }
-                default:
-                break;
-            }
-            return daylight;
+            float phase = GetWarpedDayPhase(); // 0.0 = notte, 1.0 = giorno
+            return glm::mix(minDaylight, maxDaylight, phase);
         }
 
-        //Colore corrente del cielo, da passare a glClearColor
+        // Colore corrente del cielo, da passare a glClearColor
         glm::vec3 GetSkyColor() const{
-            float t = GetDayNightT();
-
-            glm::vec3 three4Day   = glm::mix(nightSky, daySky, 0.75f);
-            glm::vec3 three4Night = glm::mix(nightSky, daySky, 0.25f);
-            glm::vec3 skyColor    = daySky;
-
-            switch (timeSector){
-                case 1:{ //ALBA ESPONENZIALE (t = 0.5 a 0.75)
-                    float tNorm = (t - 0.45f) / (0.75f - 0.45f);
-                    tNorm = glm::clamp(tNorm, 0.0f, 1.0f);
-                    float expT = std::pow(tNorm, 2.0f);
-                    skyColor = glm::mix(three4Night, daySky, expT); //Parte da three4Night (fine settore 5) e arriva a daySky (inizio settore 2)
-                    break;
-                }
-                case 2: { //GIORNO PIENO (t > 0.75)
-                    float tNorm = (t - 0.55f) / (0.75f - 0.55f);
-                    tNorm = glm::clamp(tNorm, 0.0f, 1.0f);
-                    skyColor = glm::mix(three4Day, daySky, tNorm);
-                    break;
-                }
-                case 3: { //TRAMONTO ESPONENZIALE (t < 0.55)
-                    float tNorm = (0.55f - t) / (0.55f - 0.25f);
-                    tNorm = glm::clamp(tNorm, 0.0f, 1.0f);
-                    float expSunsetT = std::pow(tNorm, 2.0f);
-                    skyColor = glm::mix(three4Day, three4Night, expSunsetT);
-                    break;
-                }
-                case 4: { //PRIMA NOTTE (t < 0.25)
-                    float tNorm = (0.25f - t) / 0.25f;
-                    tNorm = glm::clamp(tNorm, 0.0f, 1.0f);
-                    skyColor = glm::mix(three4Night, nightSky, tNorm);
-                    break;
-                }
-                case 5: { //NOTTE FONDA (t > 0.01)
-                    float tNorm = t/0.45f;
-                    tNorm = glm::clamp(tNorm, 0.0f, 1.0f);
-                    skyColor = glm::mix(nightSky, three4Night, tNorm);
-                    break;
-                }
-                default:
-                    skyColor = daySky;
-                    break;
-            }
-            return skyColor;
+            float phase = GetWarpedDayPhase();
+            return glm::mix(nightSky, daySky, phase);
         }
 
-        //Disegna Sole, Luna e stelle. Va chiamato dopo il clear, prima del mondo
         void Draw(Camera& camera){
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -167,11 +97,10 @@ namespace fcg{
 
             glDepthMask(GL_FALSE);
 
-            float t = GetDayNightT();
-            DrawStars(camera, t);
-            DrawSunMoon(camera, t);
+            float phase = GetWarpedDayPhase();
+            DrawStars(camera, phase);
+            DrawSunMoon(camera, phase);
 
-            // RIABILITA la scrittura sul Depth Buffer
             glDepthMask(GL_TRUE);
 
             glEnable(GL_CULL_FACE);
@@ -179,24 +108,27 @@ namespace fcg{
         }
 
     private:
-        //t oscilla tra 0 (notte piena) e 1 (giorno pieno)
-        void UpdateTimeSector(float t){
-            //std::cout<<"timeSector = "<<timeSector<<"\n";
-            if(t >= 0.75f && timeSector == 1){
-                timeSector = 2;
-            }
-            else if(t <= 0.55f && timeSector == 2){
-                timeSector = 3;
-            }
-            else if(t <= 0.25f && timeSector == 3){
-                timeSector = 4;
-            }
-            else if(t < 0.05f && timeSector == 4){
-                timeSector = 5;
-            }
-            else if(t >= 0.45f && timeSector == 5){
-                timeSector = 1;
-            }
+        static float Smoothstep(float edge0, float edge1, float x){
+            float t = glm::clamp((x - edge0) / (edge1 - edge0), 0.0f, 1.0f);
+            return t * t * (3.0f - 2.0f * t);
+        }
+
+        // Restituisce un valore normalizzato in [0.0, 1.0]:
+        // 0.0 = mezzanotte (picco notte), 0.5 = mezzogiorno (picco giorno), 1.0 = ciclo chiuso
+        float GetWarpedDayPhase() const{
+            constexpr float wDawn = 6.0f; // Ripidezza alba (04:00 -> 07:00)
+            constexpr float wDusk = 6.0f; // Ripidezza tramonto (16:00 -> 21:00)
+
+            float dawnShift = Smoothstep(5.25f, 7.5f, timeOfDay);
+            float duskShift = Smoothstep(16.5f, 20.0f, timeOfDay);
+
+            float rawTime = timeOfDay + wDawn * dawnShift + wDusk * duskShift;
+            float scale = 24.0f / (24.0f + wDawn + wDusk);
+            float effectiveHour = rawTime * scale;
+
+            // -cos va da -1 (a t=0) a +1 (a t=12) e torna a -1 (a t=24)
+            float cosWave = -std::cos(effectiveHour * (PI_2 / 24.0f));
+            return cosWave * 0.5f + 0.5f; // [0.0 notte fonda .. 1.0 giorno pieno]
         }
 
         void LoadTextures(const std::string& resourcesDir){
