@@ -10,8 +10,7 @@ La `Tappa20` è la versione più completa e comprende menu principale, pausa, pa
 Il progetto compila **tutte** le tappe con un unico comando, dalla root del repository:
 
 ```bash
-cmake -B build -D CMAKE_BUILD_TYPE=Release
-cmake --build build
+cmake -B build -D CMAKE_BUILD_TYPE=Release && cmake --build build -j4
 ```
 
 `Release` può essere sostituito con `Debug` se necessario. Gli eseguibili vengono generati nella cartella `Executables/`.
