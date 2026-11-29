@@ -116,14 +116,14 @@ namespace fcg{
         // Restituisce un valore normalizzato in [0.0, 1.0]:
         // 0.0 = mezzanotte (picco notte), 0.5 = mezzogiorno (picco giorno), 1.0 = ciclo chiuso
         float GetWarpedDayPhase() const{
-            constexpr float wDawn = 6.0f; // Ripidezza alba (04:00 -> 07:00)
-            constexpr float wDusk = 6.0f; // Ripidezza tramonto (16:00 -> 21:00)
+            constexpr float wDawn = 6.0f; //Ripidezza alba
+            constexpr float wDusk = 6.0f; //Ripidezza tramonto
 
             float dawnShift = Smoothstep(5.25f, 7.5f, timeOfDay);
             float duskShift = Smoothstep(16.5f, 20.0f, timeOfDay);
 
             float rawTime = timeOfDay + wDawn * dawnShift + wDusk * duskShift;
-            float scale = 24.0f / (24.0f + wDawn + wDusk);
+            constexpr float scale = 24.0f / (24.0f + wDawn + wDusk);
             float effectiveHour = rawTime * scale;
 
             // -cos va da -1 (a t=0) a +1 (a t=12) e torna a -1 (a t=24)
