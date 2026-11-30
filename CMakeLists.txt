@@ -74,6 +74,10 @@ if(APPLE)
     target_link_libraries(common INTERFACE ${CORE_GRAPHICS_LIB})
 endif()
 
+if(WIN32)
+    target_link_libraries(common INTERFACE dwmapi)
+endif()
+
 ###############################
 ### Sorgenti e Tappe 13-15   ###
 ###############################
@@ -87,6 +91,6 @@ function(addTappa name)
     target_compile_definitions(${name} PRIVATE IMGUI_IMPL_OPENGL_LOADER_GLAD2)
 endfunction()
 
-foreach(tappaNumber RANGE 13 20)
+foreach(tappaNumber RANGE 13 21)
     addTappa(Tappa${tappaNumber})
 endforeach()
