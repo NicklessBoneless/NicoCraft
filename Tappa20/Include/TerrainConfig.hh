@@ -7,7 +7,6 @@
 #include "Noise.hh"
 #include "PerlinNoise.hh"
 
-
 namespace fcg{
     enum class NoiseType{ Perlin = 0 };
 
@@ -29,34 +28,35 @@ namespace fcg{
     struct CavesConfig{
         bool enabled = true;
 
-        //Sacche (cheese): si scava dove il rumore supera la soglia (piu' bassa = piu' vuoto)
-        bool spongeEnabled = !true;
-        FractalParams spongeFractal = {4, 0.018f, 1.90f, 0.45f}; //oct.,freq.,lacun.,persist.
-        float spongeThreshold = 0.28f;
-        float horizontalScale = 1.05f; //>1 schiaccia le sacche in verticale (sale larghe e basse)
-        float depthBias = 0.05f;     //Quanto sale la soglia vicino alla superficie (0 = nessun effetto)
-
-        //Tunnel (spaghetti): si scava dove due campi sono entrambi vicini a zero
-        bool wormsEnabled = !true;
-        FractalParams wormFractal = {4, 0.011f, 2.0f, 0.45f}; //oct.,freq.,lacun.,persist.
-        float wormThreshold = 0.025f; //Piu' alta = tunnel piu' larghi
-        float wormVerticalScale = 1.22f;
-        float wormCaveDensity = 0.60f; //Frazione di tunnel rispetto ai valori base: scala insieme frequenza e soglia
-        int minCeilingHeight = 3;
-        
-        int minY = 1; //Sotto questa quota non si scava mai
+        int minY = 2; //Sotto questa quota non si scava mai
         int surfaceMargin = 0; //Strati intatti sotto la superficie (0 = ingressi visibili)
-   
-        //Spaghetti 2D: il percorso in pianta viene da un campo 2D (si scava dove e' vicino a zero),
-        //la quota del tunnel da un secondo campo 2D. L'altezza e' un parametro diretto
-        bool spaghettiEnabled = true;
-        FractalParams spaghettiPathFractal = {5, 0.015f, 1.55f, 0.7f}; //oct.,freq.,lacun.,persist.
-        FractalParams spaghettiElevationFractal = {4, 0.008f, 2.1f, 0.6f}; //oct.,freq.,lacun.,persist.
-        float spaghettiDensity = 0.50f;
-        float spaghettiThreshold = 0.055f; //Larghezza del tunnel in pianta
-        int spaghettiCenterMaxTunnelHeight = 5; //Altezza massima della sezione (blocchi)
-        int spaghettiMinY = minY;           //Quota minima del centro del tunnel
-        int spaghettiMaxY = 70;          //Quota massima del centro del tunnel
+
+        //Spugne: si scava dove il rumore supera la soglia (piu' bassa = piu' vuoto)
+        bool spongeEnabled = !true;
+        FractalParams spongeFractal = {3, 0.020f, 2.00f, 0.45f}; //oct.,freq.,lacun.,persist.
+        float spongeThreshold = 0.32f;
+        float spongeHorizontalScale = 1.30f; //> 1 schiaccia la spugna in verticale (larghe e più basse)
+        float depthBias = 0.03f; //Di quanto sale la soglia vicino alla superficie (0 = nessun effetto)
+
+        //Tunnel 3D (worm3D): si scava dove due campi sono entrambi vicini a zero
+        bool worms3DEnabled = !true;
+        FractalParams worm3DFractal = {3, 0.012f, 2.0f, 0.35f}; //oct.,freq.,lacun.,persist.
+        float worm3DThreshold = 0.030f; //Piu' alta = tunnel piu' larghi
+        float worm3DHorizontalScale = 2.05f;
+        float worm3DCaveDensity = 0.45f; //Frazione di tunnel rispetto ai valori base: scala insieme frequenza e soglia
+        int worm3DMinCeilingHeight = 3;
+        
+        //Tunnel 2D (worm2D): 
+        //- Il percorso viene generato da un campo 2D (si scava quando è vicino a zero).
+        //- La quota del tunnel è generata da un secondo campo 2D. L'altezza max un parametro diretto
+        bool worm2DEnabled = true;
+        FractalParams worm2DPathFractal = {5, 0.015f, 1.55f, 0.7f}; //oct.,freq.,lacun.,persist.
+        FractalParams worm2DElevationFractal = {4, 0.008f, 2.1f, 0.6f}; //oct.,freq.,lacun.,persist.
+        float worm2DDensity = 0.50f;
+        float worm2DThreshold = 0.055f; //Larghezza del tunnel in pianta
+        int worm2DCenterMaxTunnelHeight = 5; //Altezza massima della sezione (blocchi)
+        int worm2DMinY = minY;           //Quota minima del centro del tunnel
+        int worm2DMaxY = 70;          //Quota massima del centro del tunnel
     };
 
     //Dati usati per la generazione del mondo, rende i mondi replicabili
@@ -67,8 +67,6 @@ namespace fcg{
         FractalParams fractal;
         float heightAmplitude = 30.0f;
     };
-
-
 }
 
 #endif

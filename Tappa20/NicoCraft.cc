@@ -477,6 +477,7 @@ int main(){
                 double milliseconds = world->Regenerate(generationPanel->GetConfig(), onProgress);
                 generationPanel->SetLastGenerationMs(milliseconds);
                 player->RespawnAt(world->FindSpawnPosition());
+                renderer->ResetDayCycle();
                 target = fcg::RaycastHit{};
 
                 if(closeRequested){

@@ -33,7 +33,6 @@ namespace fcg{
         //Array di grandezza Chunk_Size_x * Chunk_size_z, HeightMap è un alias
         using HeightMap = std::array<int, Blocks::CHUNK_SIZE_X * Blocks::CHUNK_SIZE_Z>;
         
-
         static constexpr int baseHeight = Blocks::CHUNK_SIZE_Y / 4; //Quota media del terreno
         static constexpr int dirtDepth = 5; //Strati di terra sotto l'erba
         static constexpr int wormGridSize = 4; //Passo (blocchi) della griglia di campionamento dei worm, SEMPRE DIVISORE DI 16
@@ -87,13 +86,15 @@ namespace fcg{
         }     
 
         void GenerateChunk(Blocks::Chunk& chunk, int chunkX, int chunkZ) const{
+            HeightMap heightMap;
+            
             //Costruiamo la heightmap per questo chunk tramite perlin2D
-            HeightMap heightMap = GenerateHeightMapForChunkXZ(chunkX, chunkZ);
+            GenerateHeightMapForChunkXZ(heightMap,chunkX, chunkZ);
 
             //Riempe il chunk di blocchi
             FillTerrain(chunk, heightMap);
 
-            //Crea le caverne nel chumk
+            //Crea le caverne nel chunk
             GenerateCaves(chunk, chunkX, chunkZ, heightMap); 
 
             //Aggiunge gli alberi al chunk
@@ -152,14 +153,12 @@ namespace fcg{
             ChunkX,Z specificano il chunk si cui si va a operare con il perlin
             servono a converitire in coordinate mondo le coordinate locali
         */
-        HeightMap GenerateHeightMapForChunkXZ(int chunkX, int chunkZ) const{
-            HeightMap heightMap;
+        void GenerateHeightMapForChunkXZ(HeightMap& heightMap ,int chunkX, int chunkZ) const{
             for(int z = 0; z < Blocks::CHUNK_SIZE_Z; z++){
                 for(int x = 0; x < Blocks::CHUNK_SIZE_X; x++){
                     heightMap[HeightIndex(x, z)] = GetSurfaceHeight(chunkX * Blocks::CHUNK_SIZE_X + x, chunkZ * Blocks::CHUNK_SIZE_Z + z);
                 }
             }
-            return heightMap;
         }
 
         /*
@@ -170,10 +169,11 @@ namespace fcg{
             for(int x = 0; x < Blocks::CHUNK_SIZE_X; x++){
                 for(int z = 0; z < Blocks::CHUNK_SIZE_Z; z++){
                     int surface = heightMap[HeightIndex(x,z)];
+                    int dirtHeight = (surface-1)-dirtDepth;
                     chunk.Set(x, 0, z, Blocks::BlockType::BEDROCK);
                     for(int y = 1; y < surface; y++){
                         if(y == surface - 1) chunk.Set(x, y, z, Blocks::BlockType::GRASS);
-                        else if(y >= (surface-1)-dirtDepth) chunk.Set(x, y, z, Blocks::BlockType::DIRT);
+                        else if(y >= dirtHeight) chunk.Set(x, y, z, Blocks::BlockType::DIRT);
                         else chunk.Set(x, y, z, Blocks::BlockType::STONE);
                     }
                 }
@@ -213,7 +213,7 @@ namespace fcg{
                         float worldY = (float) (minHeight + y * spongeGridSize);
                         float worldZ = (float) (chunkZ * Blocks::CHUNK_SIZE_Z + z * spongeGridSize);
                         float height3D = Fractal3D(*noise,worldX + spongeOffsetX,
-                            (worldY + spongeOffsetY) * cavesConfig.horizontalScale,
+                            (worldY + spongeOffsetY) * cavesConfig.spongeHorizontalScale,
                             worldZ + spongeOffsetZ,
                             cavesConfig.spongeFractal);
 
@@ -248,8 +248,8 @@ namespace fcg{
                             int localChunkY = minHeight + cellY * spongeGridSize + insideCellY; // y chunk [0-15]
                             if(localChunkY >= Blocks::CHUNK_SIZE_Y) continue;
 
-                            for(int insideCellZ = 0; insideCellZ < spongeGridSize; insideCellZ++){
-                                for(int insideCellX = 0; insideCellX < spongeGridSize; insideCellX++){
+                            for(int insideCellZ = 0 ; insideCellZ < spongeGridSize ; insideCellZ++){
+                                for(int insideCellX = 0 ; insideCellX < spongeGridSize ; insideCellX++){
                                     int localChunkX = cellX * spongeGridSize + insideCellX; //x chunk [0-15]
                                     int localChunkZ = cellZ * spongeGridSize + insideCellZ; //z chunk [0-15]
 
@@ -288,11 +288,11 @@ namespace fcg{
             if(numberOfCellsY <= 0) return;
 
             //DensityScale scala la frequenza e threshold assieme [sqrt perchè i tunnel per volume hanno come frequenza^2]
-            float densityScale = std::sqrt(cavesConfig.wormCaveDensity);
-            FractalParams scaledFractal = cavesConfig.wormFractal;
+            float densityScale = std::sqrt(cavesConfig.worm3DCaveDensity);
+            FractalParams scaledFractal = cavesConfig.worm3DFractal;
 
             scaledFractal.frequency *= densityScale;
-            float scaledWormThreshold = cavesConfig.wormThreshold * densityScale;
+            float scaledWormThreshold = cavesConfig.worm3DThreshold * densityScale;
 
             const int numberOfCellsXZ = Blocks::CHUNK_SIZE_X / wormGridSize;
             const int numberOfPointsXZ = numberOfCellsXZ + 1;
@@ -319,12 +319,12 @@ namespace fcg{
                         //Perlin due volte con offset diversi
                         perlinNoiseValuesA[index] = Fractal3D(*noise,
                             worldX + wormAOffsetX,
-                            (worldY + wormAOffsetY) * cavesConfig.wormVerticalScale,
+                            (worldY + wormAOffsetY) * cavesConfig.worm3DHorizontalScale,
                             worldZ + wormAOffsetZ,
                             scaledFractal);
                         perlinNoiseValuesB[index] = Fractal3D(*noise,
                             worldX + wormBOffsetX,
-                            (worldY + wormBOffsetY) * cavesConfig.wormVerticalScale,
+                            (worldY + wormBOffsetY) * cavesConfig.worm3DHorizontalScale,
                             worldZ + wormBOffsetZ,
                             scaledFractal);
                     }
@@ -361,15 +361,16 @@ namespace fcg{
                                     float normalizedCellBlockZ = (float)insideCellZ / (float)wormGridSize;
 
                                     //Interpolazione e Intersezione 
-                                    float valueA = std::abs(Trilinear(cornersA, normalizedCellBlockX, normalizedCellBlockY, normalizedCellBlockZ));
-                                    if(valueA >= scaledWormThreshold) continue;
-                                    float valueB = std::abs(Trilinear(cornersB, normalizedCellBlockX, normalizedCellBlockY, normalizedCellBlockZ));
-                                    if(valueB >= scaledWormThreshold) continue;
+                                    float valueA = Trilinear(cornersA, normalizedCellBlockX, normalizedCellBlockY, normalizedCellBlockZ);
+                                    float valueB = Trilinear(cornersB, normalizedCellBlockX, normalizedCellBlockY, normalizedCellBlockZ);
+
+                                    //Sezione circolare: distanza dalla curva A=B=0 nel piano (A,B)
+                                    if(valueA * valueA + valueB * valueB >= scaledWormThreshold * scaledWormThreshold) continue;
 
                                     int localChunkX = cellX * wormGridSize + insideCellX; //x chunk [0-15]
                                     int localChunkZ = cellZ * wormGridSize + insideCellZ; //z chunk [0-15]
 
-                                    for(int dy = 0 ; dy < cavesConfig.minCeilingHeight && localChunkY + dy < maximumHeightY ; dy++){
+                                    for(int dy = 0 ; dy < cavesConfig.worm3DMinCeilingHeight && localChunkY + dy < maximumHeightY ; dy++){
                                         carveMap[CarveIndex(localChunkX, localChunkY + dy, localChunkZ)] = 1;
                                     }
                                 }
@@ -387,11 +388,12 @@ namespace fcg{
         void GenerateCaves(Blocks::Chunk& chunk,int chunkX,int chunkZ,const HeightMap& heightMap) const{
             if(!cavesConfig.enabled) return;
 
+            //Creiamo un vettore che rappresenta tutti i blocchi presenti nel chunk
             std::vector<uint8_t> caveCarveMap(Blocks::CHUNK_SIZE_X * Blocks::CHUNK_SIZE_Y * Blocks::CHUNK_SIZE_Z, 0);
             int maximumHeight = *std::max_element(heightMap.begin(), heightMap.end());
             if(cavesConfig.spongeEnabled)    CarveSpongeCave(chunkX, chunkZ, maximumHeight, heightMap, caveCarveMap);
-            if(cavesConfig.wormsEnabled)     CarveWormCave(chunkX, chunkZ, maximumHeight, caveCarveMap);
-            if(cavesConfig.spaghettiEnabled) CarveSpaghetti2D(chunkX, chunkZ, heightMap, caveCarveMap);
+            if(cavesConfig.worms3DEnabled)     CarveWormCave(chunkX, chunkZ, maximumHeight, caveCarveMap);
+            if(cavesConfig.worm2DEnabled) CarveWorm2D(chunkX, chunkZ, heightMap, caveCarveMap);
 
             //Scaviamo il terreno con l'uso di caveCarveMap
             for(int x = 0; x < Blocks::CHUNK_SIZE_X ; x++){
@@ -399,7 +401,7 @@ namespace fcg{
                     int surface = heightMap[HeightIndex(x,z)];
                     int maxY = std::min(surface - cavesConfig.surfaceMargin, Blocks::CHUNK_SIZE_Y);
 
-                    for(int y = cavesConfig.minY; y < maxY; y++){
+                    for(int y = cavesConfig.minY ; y < maxY ; y++){
                         //Se è 0 allora non è caverna
                         if(caveCarveMap[CarveIndex(x, y, z)] == 0) continue;
 
@@ -418,19 +420,19 @@ namespace fcg{
             Spaghetti 2D, l'idea è di ridurre il problema da 3D a 2D.
             Usiamo due texture perlin noise 2D valutati una volta per colonna (x,z)
         */
-        void CarveSpaghetti2D(int chunkX, int chunkZ, const HeightMap& heightMap, std::vector<uint8_t>& carveMap) const{
-            if(cavesConfig.spaghettiMinY > cavesConfig.spaghettiMaxY) return;
+        void CarveWorm2D(int chunkX, int chunkZ, const HeightMap& heightMap, std::vector<uint8_t>& carveMap) const{
+            if(cavesConfig.worm2DMinY > cavesConfig.worm2DMaxY) return;
 
             //Altezza media Y [MinY+MaxY/2]
-            float averageHeightY   = 0.5f * (float) (cavesConfig.spaghettiMinY + cavesConfig.spaghettiMaxY);
+            float averageHeightY   = 0.5f * (float) (cavesConfig.worm2DMinY + cavesConfig.worm2DMaxY);
 
             //SemiAmpiezza Y [MinY-MaxY/2]
-            float halfWidthHeightY = 0.5f * (float) (cavesConfig.spaghettiMaxY - cavesConfig.spaghettiMinY);
+            float halfWidthHeightY = 0.5f * (float) (cavesConfig.worm2DMaxY - cavesConfig.worm2DMinY);
             
             //Quantità delle caverne generate scalata in base al valore scelto
-            FractalParams scaledPathFractal = cavesConfig.spaghettiPathFractal;
-            scaledPathFractal.frequency *= cavesConfig.spaghettiDensity;
-            float scaledThreshold = cavesConfig.spaghettiThreshold * cavesConfig.spaghettiDensity;
+            FractalParams scaledPathFractal = cavesConfig.worm2DPathFractal;
+            scaledPathFractal.frequency *= cavesConfig.worm2DDensity;
+            float scaledThreshold = cavesConfig.worm2DThreshold * cavesConfig.worm2DDensity;
 
             for(int localChunkX = 0; localChunkX < Blocks::CHUNK_SIZE_X ; localChunkX++){
                 for(int localChunkZ = 0; localChunkZ < Blocks::CHUNK_SIZE_Z ; localChunkZ++){
@@ -445,7 +447,8 @@ namespace fcg{
                     if(distanceFromTunnelCenterXZ >= scaledThreshold) continue;
                   
                     //Campiono il perlin noise 2D per sapere a che altezza Y sarà il tunnel [-1,1]
-                    float generatedHeightY = Fractal2D(*noise, worldX + spaghettiElevationOffsetX, worldZ + spaghettiElevationOffsetZ, cavesConfig.spaghettiElevationFractal);
+                    float generatedHeightY = Fractal2D(*noise, worldX + spaghettiElevationOffsetX, worldZ + spaghettiElevationOffsetZ, cavesConfig.worm2DElevationFractal);
+                    
                     //Scaliamolo a un valore più corretto [minY-maxY]
                     float weightedHeightY = averageHeightY + generatedHeightY * halfWidthHeightY;
 
@@ -457,7 +460,7 @@ namespace fcg{
                     float shapeFunctionOutput = 1.0f - (ratio*ratio);
 
                     //Altezza effettiva del tunnel in quella colonna xz
-                    float tunnelHeight = (float) cavesConfig.spaghettiCenterMaxTunnelHeight * shapeFunctionOutput;
+                    float tunnelHeight = (float) cavesConfig.worm2DCenterMaxTunnelHeight * shapeFunctionOutput;
 
                     //Altezza della surperficie in quella colonna xz
                     int surface = heightMap[HeightIndex(localChunkX, localChunkZ)];

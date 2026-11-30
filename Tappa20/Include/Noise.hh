@@ -13,12 +13,8 @@ namespace fcg{
     struct FractalParams{
         int octaves = 4;
         float frequency = 0.02f;
-
-        //Lacunarity: di quanto cresce la frequenza ad ogni ottava
-        float frequencyMultiplier = 2.0f;
-
-        //Persistence: di quanto cala l'ampiezza ad ogni ottava
-        float amplitudeMultiplier = 0.5f;
+        float frequencyMultiplier = 2.0f; //Lacunarity: di quanto cresce la frequenza ad ogni ottava
+        float amplitudeMultiplier = 0.5f; //Persistence: di quanto cala l'ampiezza ad ogni ottava
     };
 
     //Somma di ottave (fBm), normalizzata in [-1, 1]

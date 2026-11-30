@@ -18,9 +18,10 @@ namespace fcg{
     class Sky{
     private:
         //// Stato temporale ////
-        float elapsedTime = 20.0f; //Metà giornata è sempre PI/daylightSpeed*2
+        float elapsedTime = initialElapsedTime; //Metà giornata è sempre PI/daylightSpeed*2
         float timeOfDay = 0.0f;
     
+        static constexpr float initialElapsedTime = 50.0f;
         static constexpr float daylightSpeed = 0.005f; //Un ciclo completo dura circa 6.28/daylightSpeed secondi (20 min)
         static constexpr float minDaylight = 0.30f;   //Luminosita' minima dei blocchi (notte fonda)
         static constexpr float maxDaylight = 1.1f;   //Luminosita' massima dei blocchi (pieno giorno)
@@ -62,6 +63,11 @@ namespace fcg{
 
         ~Sky(){
             Cleanup();
+        }
+
+        void ResetTime(){
+            elapsedTime = initialElapsedTime;
+            Update(0.0f); //Ricalcola timeOfDay
         }
 
         //Va chiamato una volta per frame

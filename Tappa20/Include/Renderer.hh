@@ -191,6 +191,10 @@ namespace fcg{
             return occlusionCullingEnabled;
         }
 
+        void ResetDayCycle(){
+            sky.ResetTime();
+        }
+
     private:
         static const ShaderFiles& FindShaderFiles(const std::vector<ShaderFiles>& shaderSets, const std::string& name){
             for(const ShaderFiles& s : shaderSets){
