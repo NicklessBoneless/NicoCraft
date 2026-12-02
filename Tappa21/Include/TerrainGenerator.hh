@@ -382,43 +382,8 @@ namespace fcg{
         }
 
         /*
-            Scava le caverne campionando il Perlin 3D in coordinate MONDO (niente cuciture tra chunk).
-            Si scava solo tra minY e (superficie - surfaceMargin): la crosta resta sempre intatta
-        */
-        void GenerateCaves(Blocks::Chunk& chunk,int chunkX,int chunkZ,const HeightMap& heightMap) const{
-            if(!cavesConfig.enabled) return;
-
-            //Creiamo un vettore che rappresenta tutti i blocchi presenti nel chunk
-            std::vector<uint8_t> caveCarveMap(Blocks::CHUNK_SIZE_X * Blocks::CHUNK_SIZE_Y * Blocks::CHUNK_SIZE_Z, 0);
-            int maximumHeight = *std::max_element(heightMap.begin(), heightMap.end());
-            if(cavesConfig.spongeEnabled)    CarveSpongeCave(chunkX, chunkZ, maximumHeight, heightMap, caveCarveMap);
-            if(cavesConfig.worms3DEnabled)     CarveWormCave(chunkX, chunkZ, maximumHeight, caveCarveMap);
-            if(cavesConfig.worm2DEnabled) CarveWorm2D(chunkX, chunkZ, heightMap, caveCarveMap);
-
-            //Scaviamo il terreno con l'uso di caveCarveMap
-            for(int x = 0; x < Blocks::CHUNK_SIZE_X ; x++){
-                for(int z = 0; z < Blocks::CHUNK_SIZE_Z ; z++){
-                    int surface = heightMap[HeightIndex(x,z)];
-                    int maxY = std::min(surface - cavesConfig.surfaceMargin, Blocks::CHUNK_SIZE_Y);
-
-                    for(int y = cavesConfig.minY ; y < maxY ; y++){
-                        //Se è 0 allora non è caverna
-                        if(caveCarveMap[CarveIndex(x, y, z)] == 0) continue;
-
-                        //Se è 1, allora dobbiamo sostituire con l'ARIA
-                        //Controllo che se viene esposta della terra all'ARIA
-                        if(chunk.Get(x, y-1, z) == Blocks::BlockType::DIRT){
-                            chunk.Set(x, y-1, z, Blocks::BlockType::GRASS);
-                        }
-                        chunk.Set(x, y, z, Blocks::BlockType::AIR);   
-                    }
-                }
-            }
-        }
-
-        /*
-            Spaghetti 2D, l'idea è di ridurre il problema da 3D a 2D.
-            Usiamo due texture perlin noise 2D valutati una volta per colonna (x,z)
+            Worm2D (Spaghetti), l'idea è di ridurre il problema da 3D a 2D.
+            Usiamo due texture perlin noise 2D valutati una volta per colonna (x,z) e (y)
         */
         void CarveWorm2D(int chunkX, int chunkZ, const HeightMap& heightMap, std::vector<uint8_t>& carveMap) const{
             if(cavesConfig.worm2DMinY > cavesConfig.worm2DMaxY) return;
@@ -481,6 +446,41 @@ namespace fcg{
             }
         }
 
+        /*
+            Scava le caverne campionando il Perlin 3D in coordinate MONDO (niente cuciture tra chunk).
+            Si scava solo tra minY e (superficie - surfaceMargin): la crosta resta sempre intatta
+        */
+        void GenerateCaves(Blocks::Chunk& chunk,int chunkX,int chunkZ,const HeightMap& heightMap) const{
+            if(!cavesConfig.enabled) return;
+
+            //Creiamo un vettore che rappresenta tutti i blocchi presenti nel chunk
+            std::vector<uint8_t> caveCarveMap(Blocks::CHUNK_SIZE_X * Blocks::CHUNK_SIZE_Y * Blocks::CHUNK_SIZE_Z, 0);
+            int maximumHeight = *std::max_element(heightMap.begin(), heightMap.end());
+            if(cavesConfig.spongeEnabled)    CarveSpongeCave(chunkX, chunkZ, maximumHeight, heightMap, caveCarveMap);
+            if(cavesConfig.worms3DEnabled)     CarveWormCave(chunkX, chunkZ, maximumHeight, caveCarveMap);
+            if(cavesConfig.worm2DEnabled) CarveWorm2D(chunkX, chunkZ, heightMap, caveCarveMap);
+
+            //Scaviamo il terreno con l'uso di caveCarveMap
+            for(int x = 0; x < Blocks::CHUNK_SIZE_X ; x++){
+                for(int z = 0; z < Blocks::CHUNK_SIZE_Z ; z++){
+                    int surface = heightMap[HeightIndex(x,z)];
+                    int maxY = std::min(surface - cavesConfig.surfaceMargin, Blocks::CHUNK_SIZE_Y);
+
+                    for(int y = cavesConfig.minY ; y < maxY ; y++){
+                        //Se è 0 allora non è caverna
+                        if(caveCarveMap[CarveIndex(x, y, z)] == 0) continue;
+
+                        //Se è 1, allora dobbiamo sostituire con l'ARIA
+                        //Controllo che se viene esposta della terra all'ARIA
+                        if(chunk.Get(x, y-1, z) == Blocks::BlockType::DIRT){
+                            chunk.Set(x, y-1, z, Blocks::BlockType::GRASS);
+                        }
+                        chunk.Set(x, y, z, Blocks::BlockType::AIR);   
+                    }
+                }
+            }
+        }
+
         void GenerateTrees(Blocks::Chunk& chunk, int chunkX, int chunkZ,const HeightMap& heightMap) const{
             /*
                 seed_seq mescola seed e coordinate del chunk: stesso seed e stesso chunk
@@ -497,7 +497,7 @@ namespace fcg{
                     if(rng() % treeRarity != 0) continue;
                     if(IsTooCloseToOtherTree(x, z, treePositions)) continue;
                     
-                    int surface = heightMap[HeightIndex(x, z)];;
+                    int surface = heightMap[HeightIndex(x, z)];
                     if(!chunk.IsSolid(x,surface-1,z)) continue;
                     
                     treePositions.push_back({x, z});
