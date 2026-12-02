@@ -148,12 +148,6 @@ namespace fcg{
             return allAbove || allBelow;
         }
 
-        //Piazza una foglia solo se la cella è libera: su terreno irregolare non deve scavare le colline vicine
-        static void PlaceLeaf(Blocks::Chunk& chunk, int x, int y, int z){
-            if(chunk.Get(x, y, z) != Blocks::BlockType::AIR) return;
-            chunk.Set(x, y, z, Blocks::BlockType::LEAVES);
-        }
-
         //Controlla se (x,z) e' entro minTreeDistance da un tronco gia' piazzato
         static bool IsTooCloseToOtherTree(int x, int z, const std::vector<std::pair<int,int>>& treePositions){
             int minDistanceSquared = minTreeDistance * minTreeDistance;
@@ -163,6 +157,12 @@ namespace fcg{
                 if(dx * dx + dz * dz < minDistanceSquared) return true;
             }
             return false;
+        }
+
+        //Piazza una foglia solo se la cella è libera: su terreno irregolare non deve scavare le colline vicine
+        static void PlaceLeaf(Blocks::Chunk& chunk, int x, int y, int z){
+            if(chunk.Get(x, y, z) != Blocks::BlockType::AIR) return;
+            chunk.Set(x, y, z, Blocks::BlockType::LEAVES);
         }
 
         /*
