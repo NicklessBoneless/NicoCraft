@@ -148,6 +148,23 @@ namespace fcg{
             return allAbove || allBelow;
         }
 
+        //Piazza una foglia solo se la cella è libera: su terreno irregolare non deve scavare le colline vicine
+        static void PlaceLeaf(Blocks::Chunk& chunk, int x, int y, int z){
+            if(chunk.Get(x, y, z) != Blocks::BlockType::AIR) return;
+            chunk.Set(x, y, z, Blocks::BlockType::LEAVES);
+        }
+
+        //Controlla se (x,z) e' entro minTreeDistance da un tronco gia' piazzato
+        static bool IsTooCloseToOtherTree(int x, int z, const std::vector<std::pair<int,int>>& treePositions){
+            int minDistanceSquared = minTreeDistance * minTreeDistance;
+            for(const auto& pos : treePositions){
+                int dx = x - pos.first;
+                int dz = z - pos.second;
+                if(dx * dx + dz * dz < minDistanceSquared) return true;
+            }
+            return false;
+        }
+
         /*
             Costruisce una heightMap tramite Perlin Noise 2D
             ChunkX,Z specificano il chunk si cui si va a operare con il perlin
@@ -517,23 +534,6 @@ namespace fcg{
                     }
                 }
             }
-        }
-
-        //Piazza una foglia solo se la cella è libera: su terreno irregolare non deve scavare le colline vicine
-        static void PlaceLeaf(Blocks::Chunk& chunk, int x, int y, int z){
-            if(chunk.Get(x, y, z) != Blocks::BlockType::AIR) return;
-            chunk.Set(x, y, z, Blocks::BlockType::LEAVES);
-        }
-
-        //Controlla se (x,z) e' entro minTreeDistance da un tronco gia' piazzato
-        static bool IsTooCloseToOtherTree(int x, int z, const std::vector<std::pair<int,int>>& treePositions){
-            int minDistanceSquared = minTreeDistance * minTreeDistance;
-            for(const auto& pos : treePositions){
-                int dx = x - pos.first;
-                int dz = z - pos.second;
-                if(dx * dx + dz * dz < minDistanceSquared) return true;
-            }
-            return false;
         }
     };
 }
