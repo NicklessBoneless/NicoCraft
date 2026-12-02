@@ -425,15 +425,10 @@ namespace fcg{
                     //Campiono il perlin noise 2D per sapere se la colonna XZ è caverna 
                     float generatedXZ = Fractal2D(*noise, worldX + spaghettiPathOffsetX, worldZ + spaghettiPathOffsetZ, scaledPathFractal);
                     float distanceFromTunnelCenterXZ = std::abs(generatedXZ); 
+                    
                     //Se ci allontaniamo troppo dal centro, allora LA COLONNA XZ non appartiene alla caverna
                     if(distanceFromTunnelCenterXZ >= scaledThreshold) continue;
-                  
-                    //Campiono il perlin noise 2D per sapere a che altezza Y sarà il tunnel [-1,1]
-                    float generatedHeightY = Fractal2D(*noise, worldX + spaghettiElevationOffsetX, worldZ + spaghettiElevationOffsetZ, cavesConfig.worm2DElevationFractal);
-                    
-                    //Scaliamolo a un valore più corretto [minY-maxY]
-                    float weightedHeightY = averageHeightY + generatedHeightY * halfWidthHeightY;
-
+                 
                     //Il ratio è 0.0 al centro del tunnel, ~~1.0 sui bordi che non sono scavati
                     float ratio = distanceFromTunnelCenterXZ / scaledThreshold;
                     
@@ -446,6 +441,12 @@ namespace fcg{
 
                     //Altezza della surperficie in quella colonna xz
                     int surface = heightMap[HeightIndex(localChunkX, localChunkZ)];
+                                     
+                    //Campiono il perlin noise 2D per sapere a che altezza Y sarà il tunnel [-1,1]
+                    float generatedHeightY = Fractal2D(*noise, worldX + spaghettiElevationOffsetX, worldZ + spaghettiElevationOffsetZ, cavesConfig.worm2DElevationFractal);
+                    
+                    //Scaliamolo a un valore più corretto [minY-maxY]
+                    float weightedHeightY = averageHeightY + generatedHeightY * halfWidthHeightY;
 
                     //Altezze del pavimento e soffitto della caverna nella colonna xz
                     //tunnelHeight viene diviso per 2, due volte, una per il pavimento, l'altra per il soffitto 
