@@ -431,30 +431,30 @@ namespace fcg{
                     
                     //Se ci allontaniamo troppo dal centro, allora LA COLONNA XZ non appartiene alla caverna
                     if(distanceFromTunnelCenterXZ >= scaledThreshold) continue;
-                 
+                
+                    //Campiono il perlin noise 2D per sapere a che altezza Y sarà il tunnel [-1,1]
+                    float generatedHeightY = Fractal2D(*noise, worldX + worm2DElevationOffsetX, worldZ + worm2DElevationOffsetZ, cavesConfig.worm2DElevationFractal);
+                                     
                     //Il ratio è 0.0 al centro del tunnel, ~~1.0 sui bordi che non sono scavati
                     float ratio = distanceFromTunnelCenterXZ / scaledThreshold;
                     
                     //Qui possiamo decidere la forma del tunnel usando una formula matematica 
                     //In questo caso è f(x) = 1 - (ratio^2)
-                    float shapeFunctionOutput = 1.0f - (ratio*ratio);
+                    float blockPositionInFunction = 1.0f - (ratio*ratio);
 
                     //Altezza effettiva del tunnel in quella colonna xz
-                    float tunnelHeight = (float) cavesConfig.worm2DCenterMaxTunnelHeight * shapeFunctionOutput;
+                    float tunnelDiameter = (float) cavesConfig.worm2DCenterMaxTunnelHeight * blockPositionInFunction;
 
                     //Altezza della surperficie in quella colonna xz
                     int surface = heightMap[HeightIndex(localChunkX, localChunkZ)];
-                                     
-                    //Campiono il perlin noise 2D per sapere a che altezza Y sarà il tunnel [-1,1]
-                    float generatedHeightY = Fractal2D(*noise, worldX + worm2DElevationOffsetX, worldZ + worm2DElevationOffsetZ, cavesConfig.worm2DElevationFractal);
-                    
-                    //Scaliamolo a un valore più corretto [minY-maxY]
-                    float weightedHeightY = averageHeightY + generatedHeightY * halfWidthHeightY;
+
+                    //Scaliamolo l'altezza a un valore presente nel range [worm2DminY-worm2DmaxY]
+                    float scaledHeightY = averageHeightY + generatedHeightY * halfWidthHeightY;
 
                     //Altezze del pavimento e soffitto della caverna nella colonna xz
-                    //tunnelHeight viene diviso per 2, due volte, una per il pavimento, l'altra per il soffitto 
-                    int caveFloorHeightY   = std::max((int) std::floor(weightedHeightY - tunnelHeight * 0.5f), cavesConfig.minY); //[minY-surface]
-                    int caveCeilingHeightY = std::min((int) std::floor(weightedHeightY + tunnelHeight * 0.5f), surface-cavesConfig.surfaceMargin); //[minY-surface]
+                    //tunnelDiameter viene diviso per 2, due volte, una per il pavimento, l'altra per il soffitto 
+                    int caveFloorHeightY   = std::max((int) std::floor(scaledHeightY - tunnelDiameter * 0.5f), cavesConfig.minY); //[worm2DminY-surface]
+                    int caveCeilingHeightY = std::min((int) std::floor(scaledHeightY + tunnelDiameter * 0.5f), surface-cavesConfig.surfaceMargin); //[worm2DminY-surface]
 
                     //Se il pavimento è più alto del ceiling si salta
                     if(caveFloorHeightY > caveCeilingHeightY) continue;
