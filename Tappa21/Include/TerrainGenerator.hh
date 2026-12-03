@@ -296,7 +296,7 @@ namespace fcg{
             Individua i blocchi da rimuovere e rimpiazzare con aria seguento l'algoritmo dei tunnel (worm) del chunk. 
             Il perlin 3D si valuta solo sui punti di una griglia (wormGridSize) e poi si interpola;        
         */
-        void CarveWormCave(int chunkX, int chunkZ, int maximumHeightY, std::vector<uint8_t>& carveMap) const{
+        void CarveWorm3DCave(int chunkX, int chunkZ, int maximumHeightY, std::vector<uint8_t>& carveMap) const{
             const int minHeight = cavesConfig.minY;
             if(minHeight > maximumHeightY) return;
 
@@ -402,7 +402,7 @@ namespace fcg{
             Worm2D (Spaghetti), l'idea è di ridurre il problema da 3D a 2D.
             Usiamo due texture perlin noise 2D valutati una volta per colonna (x,z) e (y)
         */
-        void CarveWorm2D(int chunkX, int chunkZ, const HeightMap& heightMap, std::vector<uint8_t>& carveMap) const{
+        void CarveWorm2DCave(int chunkX, int chunkZ, const HeightMap& heightMap, std::vector<uint8_t>& carveMap) const{
             if(cavesConfig.worm2DMinY > cavesConfig.worm2DMaxY) return;
 
             //Altezza media Y [MinY+MaxY/2]
@@ -474,9 +474,9 @@ namespace fcg{
             //Creiamo un vettore che rappresenta tutti i blocchi presenti nel chunk
             std::vector<uint8_t> caveCarveMap(Blocks::CHUNK_SIZE_X * Blocks::CHUNK_SIZE_Y * Blocks::CHUNK_SIZE_Z, 0);
             int maximumHeight = *std::max_element(heightMap.begin(), heightMap.end());
-            if(cavesConfig.spongeEnabled)    CarveSpongeCave(chunkX, chunkZ, maximumHeight, heightMap, caveCarveMap);
-            if(cavesConfig.worms3DEnabled)     CarveWormCave(chunkX, chunkZ, maximumHeight, caveCarveMap);
-            if(cavesConfig.worm2DEnabled) CarveWorm2D(chunkX, chunkZ, heightMap, caveCarveMap);
+            if(cavesConfig.spongeEnabled)  CarveSpongeCave(chunkX, chunkZ, maximumHeight, heightMap, caveCarveMap);
+            if(cavesConfig.worms3DEnabled) CarveWorm3DCave(chunkX, chunkZ, maximumHeight, caveCarveMap);
+            if(cavesConfig.worm2DEnabled)  CarveWorm2DCave(chunkX, chunkZ, heightMap, caveCarveMap);
 
             //Scaviamo il terreno con l'uso di caveCarveMap
             for(int x = 0; x < Blocks::CHUNK_SIZE_X ; x++){
