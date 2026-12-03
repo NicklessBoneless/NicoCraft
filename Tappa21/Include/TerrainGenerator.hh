@@ -34,32 +34,35 @@ namespace fcg{
         using HeightMap = std::array<int, Blocks::CHUNK_SIZE_X * Blocks::CHUNK_SIZE_Z>;
         
         static constexpr int baseHeight = Blocks::CHUNK_SIZE_Y / 4; //Quota media del terreno
-        static constexpr int dirtDepth = 5; //Strati di terra sotto l'erba
-        static constexpr int wormGridSize = 4; //Passo (blocchi) della griglia di campionamento dei worm, SEMPRE DIVISORE DI 16
-        static constexpr int spongeGridSize = 2; //Passo (blocchi) della griglia di campionamento della spugna
+        static constexpr int dirtDepth = 5;      //Strati di terra sotto l'erba
+
+        //Grandezza della griglie (Devono essere sempre divisori di 16)
+        static constexpr int wormGridSize = 4;   
+        static constexpr int spongeGridSize = 2;
+
+        //Configurazione Alberi
         static constexpr int treeRarity = 400;
         static constexpr int minTreeDistance = 3; //Distanza minima (in blocchi) tra due tronchi
         static constexpr int treeTrunkHeight = 5;
         static constexpr int treeClearance = treeTrunkHeight + 2; //Spazio da lasciare sopra il terreno per la chioma
         
-        
-        //Ogni campo ha il suo offset (in blocchi), cosi' sacche e tunnel non si sovrappongono sempre negli stessi punti
+        //Configurazione Offset, così sacche e tunnel non si sovrappongono sempre negli stessi punti
         static constexpr float spongeOffsetX = 251.3f;
         static constexpr float spongeOffsetY = 97.1f;
         static constexpr float spongeOffsetZ = 173.9f;
 
-        static constexpr float wormAOffsetX = -181.7f;
-        static constexpr float wormAOffsetY = 43.9f;
-        static constexpr float wormAOffsetZ = 307.3f;
+        static constexpr float worm3DAOffsetX = -181.7f;
+        static constexpr float worm3DAOffsetY = 43.9f;
+        static constexpr float worm3DAOffsetZ = 307.3f;
 
-        static constexpr float wormBOffsetX = 131.7f;
-        static constexpr float wormBOffsetY = 57.3f;
-        static constexpr float wormBOffsetZ = 211.1f;
+        static constexpr float worm3DBOffsetX = 131.7f;
+        static constexpr float worm3DBOffsetY = 57.3f;
+        static constexpr float worm3DBOffsetZ = 211.1f;
 
-        static constexpr float spaghettiPathOffsetX = 1733.1f;
-        static constexpr float spaghettiPathOffsetZ = -2291.7f;
-        static constexpr float spaghettiElevationOffsetX = -3187.3f;
-        static constexpr float spaghettiElevationOffsetZ = 1459.9f;
+        static constexpr float worm2DPathOffsetX = 1733.1f;
+        static constexpr float worm2DPathOffsetZ = -2291.7f;
+        static constexpr float worm2DElevationOffsetX = -3187.3f;
+        static constexpr float worm2DElevationOffsetZ = 1459.9f;
     
     public:
         TerrainGenerator(uint32_t seed, std::unique_ptr<Noise> noise, FractalParams terrainParameters = FractalParams{},CavesConfig cavesConfig = CavesConfig{},float heightAmplitude = 30.0f) : 
@@ -79,8 +82,8 @@ namespace fcg{
             cosi' non ci sono cuciture ai bordi tra chunk adiacenti
         */
         int GetSurfaceHeight(int worldX, int worldZ) const{
-            float MediumElevationValue = Fractal2D(*noise, (float) worldX, (float) worldZ, terrainParameters); //n = [-1,1]
-            int height = baseHeight + (int) std::floor(MediumElevationValue * heightAmplitude);
+            float MediumElevationValuePerlin = Fractal2D(*noise, (float) worldX, (float) worldZ, terrainParameters); //n = [-1,1]
+            int height = baseHeight + (int) std::floor(MediumElevationValuePerlin * heightAmplitude);
             //Clamp serve per far rimanere il valore dell'altezza (height) tra [2 - Chunk_Size_Y]
             return std::clamp(height, 2, Blocks::CHUNK_SIZE_Y); 
         }     
@@ -123,7 +126,7 @@ namespace fcg{
         }
 
         //Interpolazione trilineare degli 8 angoli (ordine: indice = dx + 2*dy + 4*dz)
-        static float Trilinear(const float* v, float fx, float fy, float fz){
+        static float TrilinearInterp(const float* v, float fx, float fy, float fz){
             float c00 = v[0] + fx * (v[1] - v[0]);
             float c10 = v[2] + fx * (v[3] - v[2]);
             float c01 = v[4] + fx * (v[5] - v[4]);
@@ -280,7 +283,7 @@ namespace fcg{
                                     float threshold = cavesConfig.spongeThreshold + cavesConfig.depthBias * nearSurface;
 
                                     //Interpolazione lineare tra i valori di tutti i corner
-                                    float value = Trilinear(corners, (float)insideCellX / (float)spongeGridSize, (float)insideCellY / (float)spongeGridSize, (float)insideCellZ / (float)spongeGridSize);
+                                    float value = TrilinearInterp(corners, (float)insideCellX / (float)spongeGridSize, (float)insideCellY / (float)spongeGridSize, (float)insideCellZ / (float)spongeGridSize);
                                     if(value > threshold){
                                         carveMap[CarveIndex(localChunkX, localChunkY, localChunkZ)] = 1; //Caverna!
                                     }
@@ -335,14 +338,14 @@ namespace fcg{
 
                         //Perlin due volte con offset diversi
                         perlinNoiseValuesA[index] = Fractal3D(*noise,
-                            worldX + wormAOffsetX,
-                            (worldY + wormAOffsetY) * cavesConfig.worm3DHorizontalScale,
-                            worldZ + wormAOffsetZ,
+                            worldX + worm3DAOffsetX,
+                            (worldY + worm3DAOffsetY) * cavesConfig.worm3DHorizontalScale,
+                            worldZ + worm3DAOffsetZ,
                             scaledFractal);
                         perlinNoiseValuesB[index] = Fractal3D(*noise,
-                            worldX + wormBOffsetX,
-                            (worldY + wormBOffsetY) * cavesConfig.worm3DHorizontalScale,
-                            worldZ + wormBOffsetZ,
+                            worldX + worm3DBOffsetX,
+                            (worldY + worm3DBOffsetY) * cavesConfig.worm3DHorizontalScale,
+                            worldZ + worm3DBOffsetZ,
                             scaledFractal);
                     }
                 }
@@ -378,8 +381,8 @@ namespace fcg{
                                     float normalizedCellBlockZ = (float)insideCellZ / (float)wormGridSize;
 
                                     //Interpolazione e Intersezione 
-                                    float valueA = Trilinear(cornersA, normalizedCellBlockX, normalizedCellBlockY, normalizedCellBlockZ);
-                                    float valueB = Trilinear(cornersB, normalizedCellBlockX, normalizedCellBlockY, normalizedCellBlockZ);
+                                    float valueA = TrilinearInterp(cornersA, normalizedCellBlockX, normalizedCellBlockY, normalizedCellBlockZ);
+                                    float valueB = TrilinearInterp(cornersB, normalizedCellBlockX, normalizedCellBlockY, normalizedCellBlockZ);
 
                                     //Sezione circolare: distanza dalla curva A=B=0 nel piano (A,B)
                                     if(valueA * valueA + valueB * valueB >= scaledWormThreshold * scaledWormThreshold) continue;
@@ -423,7 +426,7 @@ namespace fcg{
                     float worldZ = (float) (chunkZ * Blocks::CHUNK_SIZE_Z + localChunkZ);
 
                     //Campiono il perlin noise 2D per sapere se la colonna XZ è caverna 
-                    float generatedXZ = Fractal2D(*noise, worldX + spaghettiPathOffsetX, worldZ + spaghettiPathOffsetZ, scaledPathFractal);
+                    float generatedXZ = Fractal2D(*noise, worldX + worm2DPathOffsetX, worldZ + worm2DPathOffsetZ, scaledPathFractal);
                     float distanceFromTunnelCenterXZ = std::abs(generatedXZ); 
                     
                     //Se ci allontaniamo troppo dal centro, allora LA COLONNA XZ non appartiene alla caverna
@@ -443,7 +446,7 @@ namespace fcg{
                     int surface = heightMap[HeightIndex(localChunkX, localChunkZ)];
                                      
                     //Campiono il perlin noise 2D per sapere a che altezza Y sarà il tunnel [-1,1]
-                    float generatedHeightY = Fractal2D(*noise, worldX + spaghettiElevationOffsetX, worldZ + spaghettiElevationOffsetZ, cavesConfig.worm2DElevationFractal);
+                    float generatedHeightY = Fractal2D(*noise, worldX + worm2DElevationOffsetX, worldZ + worm2DElevationOffsetZ, cavesConfig.worm2DElevationFractal);
                     
                     //Scaliamolo a un valore più corretto [minY-maxY]
                     float weightedHeightY = averageHeightY + generatedHeightY * halfWidthHeightY;
