@@ -374,7 +374,7 @@ namespace fcg{
                         for(int insideCellY = 0; insideCellY < wormGridSize; insideCellY++){
                             int localChunkY = minHeight + cellY * wormGridSize + insideCellY;
                             if(localChunkY >= Blocks::CHUNK_SIZE_Y) continue;
-                            for(int insideCellZ = 0; insideCellZ < wormGridSize; insideCellZ++){
+                            for(int insideCellZ = 0 ; insideCellZ < wormGridSize ; insideCellZ++){
                                 for(int insideCellX = 0; insideCellX < wormGridSize; insideCellX++){
                                     float normalizedCellBlockX = (float)insideCellX / (float)wormGridSize;
                                     float normalizedCellBlockY = (float)insideCellY / (float)wormGridSize;
